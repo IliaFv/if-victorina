@@ -1,0 +1,227 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Викторина в реальном времени</title>
+  <style>
+    body { font-family: system-ui, sans-serif; max-width: 640px; margin: 24px auto; padding: 0 16px; background: #0f172a; color: #f8fafc; }
+    .card { background: #1e293b; border-radius: 14px; padding: 20px; margin-bottom: 16px; }
+    input, select, button { width: 100%; box-sizing: border-box; padding: 12px; margin-top: 8px; border-radius: 10px; border: 1px solid #334155; font-size: 16px; }
+    input, select { background: #0f172a; color: #f8fafc; }
+    button { background: #2563eb; color: #fff; border: none; font-weight: 600; cursor: pointer; }
+    .option { background: #334155; margin-top: 10px; text-align: left; }
+    .row { display: flex; justify-content: space-between; padding: 6px 0; border-bottom: 1px solid #334155; }
+    .muted { color: #94a3b8; font-size: 14px; }
+  </style>
+</head>
+<body>
+  <h1>Викторина</h1>
+
+  <div class="card" id="lobby">
+    <label class="muted">Твоё имя</label>
+    <input id="playerName" placeholder="Например, Алекс" />
+    <label class="muted">Код комнаты (или оставь пустым для новой)</label>
+    <input id="roomCode" placeholder="Например, ABC123" />
+    <label class="muted">Набор слов</label>
+    <select id="deckSelect"><option value="">Загрузка наборов...</option></select>
+    <button id="joinBtn">Войти в комнату</button>
+    <p class="muted" id="status"></p>
+  </div>
+
+  <div class="card" id="game" style="display:none;">
+    <div class="muted" id="roomInfo"></div>
+    <h2 id="questionText">Ожидание старта...</h2>
+    <div id="options"></div>
+    <p class="muted" id="roundStatus"></p>
+    <button id="nextBtn" style="display:none;">Следующий вопрос</button>
+  </div>
+
+  <div class="card" id="boardCard" style="display:none;">
+    <h3>Таблица лидеров</h3>
+    <div id="leaderboard"></div>
+  </div>
+
+  <script type="module">
+    import { initializeApp } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-app.js";
+    import { getDatabase, ref, set, get, push, update, onValue, child } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-database.js";
+
+    const FIREBASE_CONFIG = {
+      apiKey: "AIzaSyCO7md95QItyA75DFByzrlXVRDrhvSq5RM",
+      authDomain: "if-victorina.firebaseapp.com",
+      databaseURL: "https://if-victorina-default-rtdb.europe-west1.firebasedatabase.app",
+      projectId: "if-victorina",
+      storageBucket: "if-victorina.firebasestorage.app",
+      messagingSenderId: "761983175052",
+      appId: "1:761983175052:web:53b5a2f278d4a11b102ea9",
+      measurementId: "G-H5SF92281G"
+    };
+
+    const app = initializeApp(FIREBASE_CONFIG);
+    const db = getDatabase(app);
+
+    const playerId = localStorage.getItem("quiz_pid") || ("p_" + Math.random().toString(36).slice(2, 10));
+    localStorage.setItem("quiz_pid", playerId);
+
+    const urlParams = new URLSearchParams(location.search);
+    const roomInput = document.getElementById("roomCode");
+    if (urlParams.get("room")) roomInput.value = urlParams.get("room").toUpperCase();
+
+    const deckSelect = document.getElementById("deckSelect");
+    const statusEl = document.getElementById("status");
+    let decks = {};
+    let currentRoom = null;
+    let currentRoomData = null;
+    let answeredIndex = null;
+
+    onValue(ref(db, "decks"), (snap) => {
+      decks = snap.val() || {};
+      const keys = Object.keys(decks);
+      deckSelect.innerHTML = keys.length
+        ? keys.map(k => `<option value="${k}">${decks[k].title || k}</option>`).join("")
+        : `<option value="">Наборов пока нет (добавь в admin.html)</option>`;
+    });
+
+    function makeCode() {
+      const chars = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789";
+      return Array.from({ length: 6 }, () => chars[Math.floor(Math.random() * chars.length)]).join("");
+    }
+
+    function parsePairs(rawText = "") {
+      return rawText.split("\n").map(line => line.trim()).filter(Boolean)
+        .map(line => {
+          const [term, translation] = line.split("|").map(s => (s || "").trim());
+          return term && translation ? { term, translation } : null;
+        }).filter(Boolean);
+    }
+
+    function buildQuestion(pairs, qIndex) {
+      const target = pairs[qIndex % pairs.length];
+      const pool = pairs.filter(p => p.translation !== target.translation);
+      const distractors = pool.sort(() => Math.random() - 0.5).slice(0, 3).map(p => p.translation);
+      const options = [target.translation, ...distractors].sort(() => Math.random() - 0.5);
+      return {
+        qIndex,
+        term: target.term,
+        correctAnswer: target.translation,
+        options,
+        startedAt: Date.now()
+      };
+    }
+
+    document.getElementById("joinBtn").addEventListener("click", async () => {
+      const name = (document.getElementById("playerName").value || "Игрок").trim();
+      let code = (roomInput.value || "").trim().toUpperCase();
+      const deckId = deckSelect.value;
+
+      if (!code) {
+        if (!deckId || !decks[deckId]) {
+          statusEl.textContent = "Сначала добавь набор слов в admin.html.";
+          return;
+        }
+        code = makeCode();
+        const pairs = parsePairs(decks[deckId].words || "");
+        if (pairs.length < 2) {
+          statusEl.textContent = "В наборе должно быть минимум 2 пары слово | перевод.";
+          return;
+        }
+        await set(ref(db, `rooms/${code}`), {
+          deckId,
+          hostId: playerId,
+          qIndex: 0,
+          question: buildQuestion(pairs, 0),
+          players: {}
+        });
+      }
+
+      const roomSnap = await get(child(ref(db), `rooms/${code}`));
+      if (!roomSnap.exists()) {
+        statusEl.textContent = "Комната не найдена.";
+        return;
+      }
+
+      currentRoom = code;
+      await set(ref(db, `rooms/${code}/players/${playerId}`), {
+        name,
+        score: 0,
+        lastAnsweredQ: -1
+      });
+
+      document.getElementById("lobby").style.display = "none";
+      document.getElementById("game").style.display = "block";
+      document.getElementById("boardCard").style.display = "block";
+      listenRoom(code);
+    });
+
+    function listenRoom(code) {
+      onValue(ref(db, `rooms/${code}`), (snap) => {
+        const data = snap.val();
+        if (!data) return;
+        currentRoomData = data;
+        const shareUrl = `${location.origin}${location.pathname}?room=${code}`;
+        document.getElementById("roomInfo").textContent = `Комната: ${code} • Ссылка: ${shareUrl}`;
+
+        const q = data.question;
+        if (q) {
+          if (answeredIndex !== null && data.players?.[playerId]?.lastAnsweredQ !== q.qIndex) {
+            answeredIndex = null;
+          }
+          document.getElementById("questionText").textContent = `Вопрос ${q.qIndex + 1}: переведи «${q.term}»`;
+          const optionsEl = document.getElementById("options");
+          optionsEl.innerHTML = "";
+          q.options.forEach((opt) => {
+            const btn = document.createElement("button");
+            btn.className = "option";
+            btn.textContent = opt;
+            btn.disabled = data.players?.[playerId]?.lastAnsweredQ === q.qIndex;
+            btn.onclick = () => submitAnswer(opt, q);
+            optionsEl.appendChild(btn);
+          });
+        }
+
+        const nextBtn = document.getElementById("nextBtn");
+        nextBtn.style.display = data.hostId === playerId ? "block" : "none";
+
+        const players = Object.values(data.players || {}).sort((a, b) => (b.score || 0) - (a.score || 0));
+        document.getElementById("leaderboard").innerHTML = players
+          .map((p, i) => `<div class="row"><span>${i + 1}. ${p.name}</span><strong>${p.score || 0}</strong></div>`)
+          .join("");
+      });
+    }
+
+    async function submitAnswer(chosen, q) {
+      const meRef = ref(db, `rooms/${currentRoom}/players/${playerId}`);
+      const snap = await get(meRef);
+      const me = snap.val() || { name: "Игрок", score: 0, lastAnsweredQ: -1 };
+      if (me.lastAnsweredQ === q.qIndex) return;
+
+      let gained = 0;
+      if (chosen === q.correctAnswer) {
+        const elapsedSec = Math.max(0, (Date.now() - (q.startedAt || Date.now())) / 1000);
+        gained = Math.max(100, Math.round(1000 - elapsedSec * 60));
+      }
+
+      await update(meRef, {
+        score: (me.score || 0) + gained,
+        lastAnsweredQ: q.qIndex
+      });
+      document.getElementById("roundStatus").textContent = gained > 0
+        ? `Верно! +${gained} очков за скорость.`
+        : `Мимо. Правильный ответ: ${q.correctAnswer}`;
+    }
+
+    document.getElementById("nextBtn").addEventListener("click", async () => {
+      if (!currentRoomData) return;
+      const deck = decks[currentRoomData.deckId];
+      const pairs = parsePairs(deck?.words || "");
+      if (!pairs.length) return;
+      const nextIndex = (currentRoomData.qIndex || 0) + 1;
+      await update(ref(db, `rooms/${currentRoom}`), {
+        qIndex: nextIndex,
+        question: buildQuestion(pairs, nextIndex)
+      });
+      document.getElementById("roundStatus").textContent = "";
+    });
+  </script>
+</body>
+</html>
