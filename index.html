@@ -3,48 +3,276 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Викторина в реальном времени</title>
+  <title>Викторина — светлый режим</title>
   <style>
-    body { font-family: system-ui, sans-serif; max-width: 640px; margin: 24px auto; padding: 0 16px; background: #0f172a; color: #f8fafc; }
-    .card { background: #1e293b; border-radius: 14px; padding: 20px; margin-bottom: 16px; }
-    input, select, button { width: 100%; box-sizing: border-box; padding: 12px; margin-top: 8px; border-radius: 10px; border: 1px solid #334155; font-size: 16px; }
-    input, select { background: #0f172a; color: #f8fafc; }
-    button { background: #2563eb; color: #fff; border: none; font-weight: 600; cursor: pointer; }
-    .option { background: #334155; margin-top: 10px; text-align: left; }
-    .row { display: flex; justify-content: space-between; padding: 6px 0; border-bottom: 1px solid #334155; }
-    .muted { color: #94a3b8; font-size: 14px; }
+    :root {
+      --bg: #f4f6fb;
+      --surface: #ffffff;
+      --surface-soft: #eef2ff;
+      --ink: #0f172a;
+      --muted: #64748b;
+      --border: #e2e8f0;
+      --primary: #4f46e5;
+      --primary-hover: #4338ca;
+      --ok-bg: #dcfce7;
+      --ok-ink: #166534;
+      --bad-bg: #fee2e2;
+      --bad-ink: #991b1b;
+      --shadow: 0 10px 30px rgba(15, 23, 42, 0.06);
+    }
+
+    * { box-sizing: border-box; }
+
+    body {
+      margin: 0;
+      font-family: system-ui, -apple-system, Segoe UI, Roboto, sans-serif;
+      background: radial-gradient(circle at top right, #e0e7ff 0%, var(--bg) 45%, #f8fafc 100%);
+      color: var(--ink);
+      min-height: 100vh;
+      padding: 20px 14px 48px;
+    }
+
+    .wrap { max-width: 680px; margin: 0 auto; }
+
+    .hero {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 12px;
+      margin-bottom: 16px;
+    }
+
+    .hero h1 { margin: 0; font-size: 26px; letter-spacing: -0.02em; }
+    .badge {
+      background: var(--surface-soft);
+      color: var(--primary);
+      border: 1px solid #c7d2fe;
+      padding: 6px 12px;
+      border-radius: 999px;
+      font-size: 13px;
+      font-weight: 600;
+      white-space: nowrap;
+    }
+
+    .card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 20px;
+      padding: 22px;
+      margin-bottom: 16px;
+      box-shadow: var(--shadow);
+    }
+
+    label {
+      display: block;
+      font-size: 13px;
+      font-weight: 600;
+      color: var(--muted);
+      margin-top: 12px;
+      margin-bottom: 6px;
+    }
+
+    label:first-child { margin-top: 0; }
+
+    input, select, button {
+      width: 100%;
+      padding: 13px 14px;
+      border-radius: 13px;
+      border: 1px solid var(--border);
+      font-size: 16px;
+      font-family: inherit;
+    }
+
+    input, select {
+      background: #f8fafc;
+      color: var(--ink);
+      outline: none;
+      transition: border-color 0.15s, box-shadow 0.15s;
+    }
+
+    input:focus, select:focus {
+      border-color: var(--primary);
+      background: #fff;
+      box-shadow: 0 0 0 3px rgba(79, 70, 229, 0.14);
+    }
+
+    button {
+      margin-top: 14px;
+      background: var(--primary);
+      color: #fff;
+      border: none;
+      font-weight: 600;
+      cursor: pointer;
+      transition: transform 0.08s ease, background 0.15s ease;
+    }
+
+    button:hover:not(:disabled) { background: var(--primary-hover); }
+    button:active:not(:disabled) { transform: scale(0.99); }
+    button:disabled { opacity: 0.6; cursor: default; }
+
+    .btn-secondary {
+      background: var(--surface-soft);
+      color: var(--primary);
+      border: 1px solid #c7d2fe;
+    }
+
+    .btn-secondary:hover:not(:disabled) { background: #e0e7ff; }
+
+    .topbar {
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: space-between;
+      align-items: center;
+      gap: 8px;
+      margin-bottom: 12px;
+    }
+
+    .room-pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      background: var(--surface-soft);
+      color: var(--primary);
+      padding: 6px 12px;
+      border-radius: 999px;
+      font-weight: 700;
+      font-size: 14px;
+    }
+
+    .progress-track {
+      height: 8px;
+      background: var(--border);
+      border-radius: 999px;
+      overflow: hidden;
+      margin-bottom: 16px;
+    }
+
+    .progress-fill {
+      height: 100%;
+      width: 0%;
+      background: linear-gradient(90deg, #4f46e5, #06b6d4);
+      transition: width 0.3s ease;
+    }
+
+    .question {
+      margin: 0 0 14px;
+      font-size: 22px;
+      line-height: 1.3;
+      letter-spacing: -0.01em;
+    }
+
+    .options { display: grid; gap: 10px; }
+
+    .option {
+      margin-top: 0;
+      text-align: left;
+      background: #f8fafc;
+      color: var(--ink);
+      border: 1.5px solid var(--border);
+      font-weight: 500;
+    }
+
+    .option:hover:not(:disabled) {
+      background: var(--surface-soft);
+      border-color: #a5b4fc;
+    }
+
+    .option.is-correct {
+      background: var(--ok-bg);
+      color: var(--ok-ink);
+      border-color: #86efac;
+      font-weight: 700;
+    }
+
+    .option.is-wrong {
+      background: var(--bad-bg);
+      color: var(--bad-ink);
+      border-color: #fca5a5;
+    }
+
+    .feedback {
+      margin-top: 12px;
+      padding: 10px 14px;
+      border-radius: 12px;
+      font-size: 14px;
+      font-weight: 600;
+      display: none;
+    }
+
+    .feedback.ok { display: block; background: var(--ok-bg); color: var(--ok-ink); }
+    .feedback.bad { display: block; background: var(--bad-bg); color: var(--bad-ink); }
+    .feedback.info { display: block; background: var(--surface-soft); color: var(--primary); }
+
+    .row {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      padding: 10px 0;
+      border-bottom: 1px solid var(--border);
+      font-size: 15px;
+    }
+
+    .row:last-child { border-bottom: none; }
+    .muted { color: var(--muted); font-size: 14px; }
+    .finish-box { text-align: center; padding: 8px 0; }
+    .finish-box h2 { margin: 0 0 6px; font-size: 24px; }
   </style>
 </head>
 <body>
-  <h1>Викторина</h1>
+  <div class="wrap">
+    <div class="hero">
+      <h1>СловоБитва</h1>
+      <span class="badge">Без повторов</span>
+    </div>
 
-  <div class="card" id="lobby">
-    <label class="muted">Твоё имя</label>
-    <input id="playerName" placeholder="Например, Алекс" />
-    <label class="muted">Код комнаты (или оставь пустым для новой)</label>
-    <input id="roomCode" placeholder="Например, ABC123" />
-    <label class="muted">Набор слов</label>
-    <select id="deckSelect"><option value="">Загрузка наборов...</option></select>
-    <button id="joinBtn">Войти в комнату</button>
-    <p class="muted" id="status"></p>
-  </div>
+    <div class="card" id="lobby">
+      <label for="playerName">Твоё имя</label>
+      <input id="playerName" placeholder="Например, Алекс" maxlength="24" />
 
-  <div class="card" id="game" style="display:none;">
-    <div class="muted" id="roomInfo"></div>
-    <h2 id="questionText">Ожидание старта...</h2>
-    <div id="options"></div>
-    <p class="muted" id="roundStatus"></p>
-    <button id="nextBtn" style="display:none;">Следующий вопрос</button>
-  </div>
+      <label for="roomCode">Код комнаты (пусто — создать новую)</label>
+      <input id="roomCode" placeholder="Например, K7M4P2" maxlength="8" />
 
-  <div class="card" id="boardCard" style="display:none;">
-    <h3>Таблица лидеров</h3>
-    <div id="leaderboard"></div>
+      <label for="deckSelect">Набор слов</label>
+      <select id="deckSelect"><option value="">Загрузка наборов...</option></select>
+
+      <button id="joinBtn">Войти в комнату</button>
+      <p class="muted" id="status"></p>
+    </div>
+
+    <div class="card" id="game" style="display:none;">
+      <div class="topbar">
+        <span class="room-pill" id="roomBadge">Комната: —</span>
+        <span class="muted" id="progressLabel">Вопрос 1 из 1</span>
+      </div>
+      <div class="progress-track">
+        <div class="progress-fill" id="progressFill"></div>
+      </div>
+
+      <div id="activeRound">
+        <h2 class="question" id="questionText">Ожидание старта...</h2>
+        <div class="options" id="options"></div>
+        <div class="feedback" id="feedback"></div>
+        <button id="nextBtn" style="display:none;">Следующий вопрос</button>
+      </div>
+
+      <div id="finishScreen" class="finish-box" style="display:none;">
+        <h2>Раунд завершён</h2>
+        <p class="muted" id="finishSummary">Все слова из набора сыграны.</p>
+        <button id="restartBtn" style="display:none;">Сыграть ещё раз с этим набором</button>
+      </div>
+
+      <button class="btn-secondary" id="copyInviteBtn">Скопировать ссылку-приглашение</button>
+    </div>
+
+    <div class="card" id="boardCard" style="display:none;">
+      <h3 style="margin:0 0 8px;">Таблица лидеров</h3>
+      <div id="leaderboard"></div>
+    </div>
   </div>
 
   <script type="module">
     import { initializeApp } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-app.js";
-    import { getDatabase, ref, set, get, push, update, onValue, child } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-database.js";
+    import { getDatabase, ref, set, get, update, onValue, child } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-database.js";
 
     const FIREBASE_CONFIG = {
       apiKey: "AIzaSyCO7md95QItyA75DFByzrlXVRDrhvSq5RM",
@@ -69,10 +297,13 @@
 
     const deckSelect = document.getElementById("deckSelect");
     const statusEl = document.getElementById("status");
+    const feedbackEl = document.getElementById("feedback");
+
     let decks = {};
     let currentRoom = null;
     let currentRoomData = null;
-    let answeredIndex = null;
+    let lastShownQIndex = null;
+    let lastChosenAnswer = null;
 
     onValue(ref(db, "decks"), (snap) => {
       decks = snap.val() || {};
@@ -87,6 +318,15 @@
       return Array.from({ length: 6 }, () => chars[Math.floor(Math.random() * chars.length)]).join("");
     }
 
+    function shuffle(arr) {
+      const copy = [...arr];
+      for (let i = copy.length - 1; i > 0; i--) {
+        const j = Math.floor(Math.random() * (i + 1));
+        [copy[i], copy[j]] = [copy[j], copy[i]];
+      }
+      return copy;
+    }
+
     function parsePairs(rawText = "") {
       return rawText.split("\n").map(line => line.trim()).filter(Boolean)
         .map(line => {
@@ -95,11 +335,12 @@
         }).filter(Boolean);
     }
 
-    function buildQuestion(pairs, qIndex) {
-      const target = pairs[qIndex % pairs.length];
-      const pool = pairs.filter(p => p.translation !== target.translation);
-      const distractors = pool.sort(() => Math.random() - 0.5).slice(0, 3).map(p => p.translation);
-      const options = [target.translation, ...distractors].sort(() => Math.random() - 0.5);
+    function buildQuestion(pairs, order, qIndex) {
+      const pairIndex = order[qIndex];
+      const target = pairs[pairIndex];
+      const pool = pairs.filter((_, idx) => idx !== pairIndex && _.translation !== target.translation);
+      const distractors = shuffle(pool).slice(0, 3).map(p => p.translation);
+      const options = shuffle([target.translation, ...distractors]);
       return {
         qIndex,
         term: target.term,
@@ -107,6 +348,11 @@
         options,
         startedAt: Date.now()
       };
+    }
+
+    function setFeedback(text, type = "info") {
+      feedbackEl.textContent = text;
+      feedbackEl.className = `feedback ${type}`;
     }
 
     document.getElementById("joinBtn").addEventListener("click", async () => {
@@ -119,17 +365,21 @@
           statusEl.textContent = "Сначала добавь набор слов в admin.html.";
           return;
         }
-        code = makeCode();
         const pairs = parsePairs(decks[deckId].words || "");
         if (pairs.length < 2) {
           statusEl.textContent = "В наборе должно быть минимум 2 пары слово | перевод.";
           return;
         }
+        code = makeCode();
+        const order = shuffle(pairs.map((_, i) => i));
         await set(ref(db, `rooms/${code}`), {
           deckId,
           hostId: playerId,
+          order,
+          totalQuestions: order.length,
           qIndex: 0,
-          question: buildQuestion(pairs, 0),
+          finished: false,
+          question: buildQuestion(pairs, order, 0),
           players: {}
         });
       }
@@ -158,38 +408,79 @@
         const data = snap.val();
         if (!data) return;
         currentRoomData = data;
-        const shareUrl = `${location.origin}${location.pathname}?room=${code}`;
-        document.getElementById("roomInfo").textContent = `Комната: ${code} • Ссылка: ${shareUrl}`;
 
-        const q = data.question;
-        if (q) {
-          if (answeredIndex !== null && data.players?.[playerId]?.lastAnsweredQ !== q.qIndex) {
-            answeredIndex = null;
+        const isHost = data.hostId === playerId;
+        const total = data.totalQuestions || data.order?.length || 1;
+        const qIndex = data.qIndex || 0;
+        const finished = Boolean(data.finished);
+
+        document.getElementById("roomBadge").textContent = `Комната: ${code}`;
+
+        const activeRound = document.getElementById("activeRound");
+        const finishScreen = document.getElementById("finishScreen");
+        const restartBtn = document.getElementById("restartBtn");
+
+        if (finished) {
+          activeRound.style.display = "none";
+          finishScreen.style.display = "block";
+          document.getElementById("progressLabel").textContent = `Готово: ${total} из ${total}`;
+          document.getElementById("progressFill").style.width = "100%";
+          const players = Object.values(data.players || {}).sort((a, b) => (b.score || 0) - (a.score || 0));
+          const winner = players[0];
+          document.getElementById("finishSummary").textContent = winner
+            ? `Лидер раунда: ${winner.name} (${winner.score || 0} очков).`
+            : "Раунд завершён.";
+          restartBtn.style.display = isHost ? "block" : "none";
+        } else {
+          activeRound.style.display = "block";
+          finishScreen.style.display = "none";
+
+          const q = data.question;
+          if (q) {
+            if (lastShownQIndex !== q.qIndex) {
+              lastShownQIndex = q.qIndex;
+              lastChosenAnswer = null;
+              feedbackEl.className = "feedback";
+              feedbackEl.textContent = "";
+            }
+
+            document.getElementById("progressLabel").textContent = `Вопрос ${Math.min(q.qIndex + 1, total)} из ${total}`;
+            document.getElementById("progressFill").style.width = `${Math.round(((q.qIndex + 1) / total) * 100)}%`;
+            document.getElementById("questionText").textContent = `Переведи: «${q.term}»`;
+
+            const alreadyAnswered = data.players?.[playerId]?.lastAnsweredQ === q.qIndex;
+            const optionsEl = document.getElementById("options");
+            optionsEl.innerHTML = "";
+
+            q.options.forEach((opt) => {
+              const btn = document.createElement("button");
+              btn.className = "option";
+              btn.textContent = opt;
+              btn.disabled = alreadyAnswered;
+              if (alreadyAnswered) {
+                if (opt === q.correctAnswer) btn.classList.add("is-correct");
+                else if (opt === lastChosenAnswer) btn.classList.add("is-wrong");
+              }
+              btn.onclick = () => submitAnswer(opt, q);
+              optionsEl.appendChild(btn);
+            });
+
+            const nextBtn = document.getElementById("nextBtn");
+            nextBtn.style.display = isHost ? "block" : "none";
+            nextBtn.textContent = (q.qIndex + 1 >= total) ? "Завершить и показать итоги" : "Следующий вопрос";
           }
-          document.getElementById("questionText").textContent = `Вопрос ${q.qIndex + 1}: переведи «${q.term}»`;
-          const optionsEl = document.getElementById("options");
-          optionsEl.innerHTML = "";
-          q.options.forEach((opt) => {
-            const btn = document.createElement("button");
-            btn.className = "option";
-            btn.textContent = opt;
-            btn.disabled = data.players?.[playerId]?.lastAnsweredQ === q.qIndex;
-            btn.onclick = () => submitAnswer(opt, q);
-            optionsEl.appendChild(btn);
-          });
         }
 
-        const nextBtn = document.getElementById("nextBtn");
-        nextBtn.style.display = data.hostId === playerId ? "block" : "none";
-
+        const medals = ["🥇", "🥈", "🥉"];
         const players = Object.values(data.players || {}).sort((a, b) => (b.score || 0) - (a.score || 0));
         document.getElementById("leaderboard").innerHTML = players
-          .map((p, i) => `<div class="row"><span>${i + 1}. ${p.name}</span><strong>${p.score || 0}</strong></div>`)
+          .map((p, i) => `<div class="row"><span>${medals[i] || (i + 1) + "."} <strong>${p.name}</strong></span><span>${p.score || 0} очков</span></div>`)
           .join("");
       });
     }
 
     async function submitAnswer(chosen, q) {
+      lastChosenAnswer = chosen;
       const meRef = ref(db, `rooms/${currentRoom}/players/${playerId}`);
       const snap = await get(meRef);
       const me = snap.val() || { name: "Игрок", score: 0, lastAnsweredQ: -1 };
@@ -199,28 +490,67 @@
       if (chosen === q.correctAnswer) {
         const elapsedSec = Math.max(0, (Date.now() - (q.startedAt || Date.now())) / 1000);
         gained = Math.max(100, Math.round(1000 - elapsedSec * 60));
+        setFeedback(`Верно! +${gained} очков`, "ok");
+      } else {
+        setFeedback(`Мимо. Правильный ответ: ${q.correctAnswer}`, "bad");
       }
 
       await update(meRef, {
         score: (me.score || 0) + gained,
         lastAnsweredQ: q.qIndex
       });
-      document.getElementById("roundStatus").textContent = gained > 0
-        ? `Верно! +${gained} очков за скорость.`
-        : `Мимо. Правильный ответ: ${q.correctAnswer}`;
     }
 
     document.getElementById("nextBtn").addEventListener("click", async () => {
       if (!currentRoomData) return;
       const deck = decks[currentRoomData.deckId];
       const pairs = parsePairs(deck?.words || "");
-      if (!pairs.length) return;
+      const order = currentRoomData.order || pairs.map((_, i) => i);
       const nextIndex = (currentRoomData.qIndex || 0) + 1;
+
+      if (nextIndex >= order.length) {
+        await update(ref(db, `rooms/${currentRoom}`), { finished: true });
+        return;
+      }
+
       await update(ref(db, `rooms/${currentRoom}`), {
         qIndex: nextIndex,
-        question: buildQuestion(pairs, nextIndex)
+        question: buildQuestion(pairs, order, nextIndex)
       });
-      document.getElementById("roundStatus").textContent = "";
+    });
+
+    document.getElementById("restartBtn").addEventListener("click", async () => {
+      if (!currentRoomData) return;
+      const deck = decks[currentRoomData.deckId];
+      const pairs = parsePairs(deck?.words || "");
+      if (pairs.length < 2) return;
+
+      const order = shuffle(pairs.map((_, i) => i));
+      const resets = {};
+      Object.keys(currentRoomData.players || {}).forEach((pid) => {
+        resets[`players/${pid}/score`] = 0;
+        resets[`players/${pid}/lastAnsweredQ`] = -1;
+      });
+
+      await update(ref(db, `rooms/${currentRoom}`), {
+        order,
+        totalQuestions: order.length,
+        qIndex: 0,
+        finished: false,
+        question: buildQuestion(pairs, order, 0),
+        ...resets
+      });
+    });
+
+    document.getElementById("copyInviteBtn").addEventListener("click", async () => {
+      if (!currentRoom) return;
+      const shareUrl = `${location.origin}${location.pathname}?room=${currentRoom}`;
+      try {
+        await navigator.clipboard.writeText(shareUrl);
+        setFeedback("Ссылка скопирована — отправь друзьям.", "info");
+      } catch {
+        setFeedback(shareUrl, "info");
+      }
     });
   </script>
 </body>
