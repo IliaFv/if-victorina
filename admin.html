@@ -1,0 +1,147 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Админка викторины</title>
+  <style>
+    body { font-family: system-ui, sans-serif; max-width: 680px; margin: 24px auto; padding: 0 16px; background: #0f172a; color: #f8fafc; }
+    .card { background: #1e293b; border-radius: 14px; padding: 20px; margin-bottom: 16px; }
+    input, textarea, button { width: 100%; box-sizing: border-box; padding: 12px; margin-top: 8px; border-radius: 10px; border: 1px solid #334155; font-size: 16px; }
+    input, textarea { background: #0f172a; color: #f8fafc; }
+    textarea { min-height: 180px; font-family: inherit; }
+    button { background: #2563eb; color: #fff; border: none; font-weight: 600; cursor: pointer; }
+    .muted { color: #94a3b8; font-size: 14px; }
+    .deck-item { display: flex; justify-content: space-between; align-items: center; padding: 10px 0; border-bottom: 1px solid #334155; gap: 12px; }
+    .btn-sm { width: auto; padding: 8px 12px; margin-top: 0; background: #334155; font-size: 14px; }
+  </style>
+</head>
+<body>
+  <h1>Админка викторины</h1>
+
+  <div class="card" id="authCard">
+    <h3>Вход администратора</h3>
+    <input id="email" type="email" placeholder="Email аккаунта Firebase" />
+    <input id="password" type="password" placeholder="Пароль" />
+    <button id="loginBtn">Войти</button>
+    <p class="muted" id="authStatus"></p>
+  </div>
+
+  <div class="card" id="panelCard" style="display:none;">
+    <div class="deck-item">
+      <span class="muted" id="userInfo"></span>
+      <button class="btn-sm" id="logoutBtn">Выйти</button>
+    </div>
+
+    <h3>Новый / редактируемый набор</h3>
+    <input id="deckId" placeholder="ID набора (латиницей, например: greek_a1)" />
+    <input id="deckTitle" placeholder="Название (например: Греческий A1)" />
+    <textarea id="deckWords" placeholder="каλημέρα | доброе утро&#10;ευχαριστώ | спасибо&#10;νερό | вода"></textarea>
+    <button id="saveDeckBtn">Сохранить набор</button>
+    <p class="muted" id="saveStatus"></p>
+
+    <h3>Сохранённые наборы</h3>
+    <div id="decksList"></div>
+  </div>
+
+  <script type="module">
+    import { initializeApp } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-app.js";
+    import { getAuth, signInWithEmailAndPassword, signOut, onAuthStateChanged } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-auth.js";
+    import { getDatabase, ref, set, remove, onValue } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-database.js";
+
+    const FIREBASE_CONFIG = {
+      apiKey: "AIzaSyCO7md95QItyA75DFByzrlXVRDrhvSq5RM",
+      authDomain: "if-victorina.firebaseapp.com",
+      databaseURL: "https://if-victorina-default-rtdb.europe-west1.firebasedatabase.app",
+      projectId: "if-victorina",
+      storageBucket: "if-victorina.firebasestorage.app",
+      messagingSenderId: "761983175052",
+      appId: "1:761983175052:web:53b5a2f278d4a11b102ea9",
+      measurementId: "G-H5SF92281G"
+    };
+
+    const app = initializeApp(FIREBASE_CONFIG);
+    const auth = getAuth(app);
+    const db = getDatabase(app);
+
+    const authCard = document.getElementById("authCard");
+    const panelCard = document.getElementById("panelCard");
+    const authStatus = document.getElementById("authStatus");
+    const saveStatus = document.getElementById("saveStatus");
+
+    document.getElementById("loginBtn").addEventListener("click", async () => {
+      authStatus.textContent = "Входим...";
+      try {
+        await signInWithEmailAndPassword(auth, email.value.trim(), password.value);
+        authStatus.textContent = "";
+      } catch (e) {
+        authStatus.textContent = "Ошибка входа: " + e.message;
+      }
+    });
+
+    document.getElementById("logoutBtn").addEventListener("click", () => signOut(auth));
+
+    onAuthStateChanged(auth, (user) => {
+      if (user) {
+        authCard.style.display = "none";
+        panelCard.style.display = "block";
+        document.getElementById("userInfo").textContent = `${user.email} (UID: ${user.uid})`;
+        loadDecks();
+      } else {
+        authCard.style.display = "block";
+        panelCard.style.display = "none";
+      }
+    });
+
+    document.getElementById("saveDeckBtn").addEventListener("click", async () => {
+      const id = document.getElementById("deckId").value.trim().replace(/[^a-zA-Z0-9_-]/g, "_");
+      const title = document.getElementById("deckTitle").value.trim() || id;
+      const words = document.getElementById("deckWords").value.trim();
+      if (!id || !words) {
+        saveStatus.textContent = "Заполни ID набора и хотя бы пару строк слово | перевод.";
+        return;
+      }
+      try {
+        await set(ref(db, `decks/${id}`), { title, words, updatedAt: Date.now() });
+        saveStatus.textContent = `Набор «${title}» сохранён.`;
+      } catch (e) {
+        saveStatus.textContent = "Ошибка сохранения (проверь UID в правилах БД): " + e.message;
+      }
+    });
+
+    function loadDecks() {
+      onValue(ref(db, "decks"), (snap) => {
+        const data = snap.val() || {};
+        const keys = Object.keys(data);
+        const list = document.getElementById("decksList");
+        if (!keys.length) {
+          list.innerHTML = `<p class="muted">Наборов пока нет.</p>`;
+          return;
+        }
+        list.innerHTML = keys.map(k => `
+          <div class="deck-item">
+            <div><strong>${data[k].title || k}</strong><div class="muted">${k}</div></div>
+            <div style="display:flex;gap:8px;">
+              <button class="btn-sm" onclick="window.__editDeck('${k}')">Править</button>
+              <button class="btn-sm" onclick="window.__delDeck('${k}')">Удалить</button>
+            </div>
+          </div>
+        `).join("");
+        window.__decksCache = data;
+      });
+    }
+
+    window.__editDeck = (k) => {
+      const d = window.__decksCache?.[k];
+      if (!d) return;
+      deckId.value = k;
+      deckTitle.value = d.title || k;
+      deckWords.value = d.words || "";
+    };
+
+    window.__delDeck = async (k) => {
+      await remove(ref(db, `decks/${k}`));
+    };
+  </script>
+</body>
+</html>
